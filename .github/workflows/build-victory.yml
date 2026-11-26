@@ -1,0 +1,26 @@
+name: Build VIctory for Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/build-victory.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: carlm125/cool_fox
+          ref: f4b48ad766ddbec1a1867022cd42f7645b0dd55e
+      - run: cargo build --release --locked -p victory
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victory-windows
+          path: |
+            target/release/victory.exe
+            Play-VIctory.cmd
+            scripts/
+            LICENSE
+            .victory-root
+          include-hidden-files: true
