@@ -1,0 +1,46 @@
+name: Build Chinese F1 menu
+on:
+  push:
+    paths: [.github/workflows/build-menu-zh.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: trustno1-coder/VIctory-NVIDIA
+          ref: v2026.11.27
+      - shell: python
+        run: |
+          from pathlib import Path
+          import json
+          p=Path("crates/victory-gpu/src/host/menu.rs")
+          s=p.read_text(encoding="utf8")
+          for a,b in [["FRAME GENERATION","帧生成倍率"],["FRAME GEN TYPE","帧生成方式"],["FRAME RATE CAP","帧率上限"],["FPS AT THE TOP","顶部帧率显示"],["STATS PANEL (F3)","性能面板（F3）"],["FULLSCREEN (NO BORDER)","无边框全屏"],["MOUSE CAPTURE","锁定鼠标"],["ENGLISH KEYBOARD","英文键盘布局"],["CONSOLE","主机模式"],["SERIES X PICTURE","Series X 画面尺寸"],["DLSS MODEL","DLSS 模型"],["LIGHT ESTIMATE","间接光强度"],["REFLECTION ESTIMATE","估算反射"],["FOG CAP","雾效上限"],["RAY TRACING (SLOW, BROKEN)","实验光追（慢，有缺陷）"],["WATER LIGHT","水面光照"],["HEAT HAZE AND DECAL DEFRAG","热浪与贴花整理"],["EARLY DEPTH TEST","提前深度测试"],["SKIP BIG COPY-BACKS","跳过大块数据回传"],["SOFT VIEWS (NO CUT FREEZES)","视图副本（减少转场停顿）"],["TEXTURE NO WAIT","贴图上传不等待"],["RELAY (SPEED, TRIANGLES)","异步回传（可能出现碎面）"],["CARD STEPS","显卡执行阶段"],["INDIRECT BATCH","间接绘制批处理"],["CARD COMPARES FROM (KB)","显卡比较阈值（KB）"],["CONSTANTS HEAP IN PLACE","原地读取常量"],["SAVE AND RESTART NOW","保存并立即重启"],["SAVE FOR NEXT START","保存，下次启动生效"],["PRELOAD SHADERS (RESTARTS THE GAME)","预编译着色器（重启游戏）"],["RESET ALL TO PLAY DEFAULTS","恢复启动默认设置"],["CLOSE","关闭菜单"],["SETTINGS                       F1 OR ESC CLOSES","游戏设置      F1 或 Esc 关闭"],["UP/DOWN PICK  LEFT/RIGHT CHANGE  ENTER DOES IT","上下选择，左右修改，回车确认"],["* = CHANGED: APPLIES AT THE NEXT START UNLESS LIVE","星号表示已修改；除即时选项外，保存后重启生效"],["QUALITY","质量"],["BALANCED","平衡"],["PERFORMANCE","性能"],["DLAA (NATIVE)","DLAA 原生"],["ON","开"],["OFF","关"],["AUTO","自动"],["NONE","无"],["DEFAULT","默认"],["NOT SET","未设置"],["0 OFF","0 关闭"],["6X (MOST)","6倍（最高）"],["FSR 3 (OLDER CARDS)","FSR 3（旧显卡）"],["30 (THE GAME)","30（游戏默认）"],["SERIES S (FASTER)","Series S（更快）"],["OFF (NO DARK BLOCKS)","关（避免黑块）"],["ON (GREEN, DARK BLOCKS)","开（可能出现绿色和黑块）"],["LEFT OUT","跳过"],["RUN (SLOWER, SMEARS)","执行（较慢，有拖影）"],[" *LIVE"," *即时"],[" LIVE"," 即时"],["MAKES EVERY SHADER AHEAD, THEN STARTS THE GAME AGAIN.","预先编译着色器，然后重新启动游戏。"],["TAKES A WHILE: MAYBE A LONG TIME, DEPENDING ON HARDWARE.","耗时取决于硬件，可稍后再做。"],["A LATER UPDATE OF THIS BUILD MAY NEED A NEW PRELOAD.","更新驱动或程序后可能需要重新预编译。"],["ENTER AGAIN: SAVE, CLOSE THE GAME AND PRELOAD","再次回车：保存、退出并预编译"],["NO SETTINGS FILE: START WITH VICTORY PLAY","没有设置文件，请使用桌面启动器"],["SAVED. APPLIES AT THE NEXT START","已保存，下次启动生效"],["COULD NOT SAVE THE SETTINGS FILE","保存失败"],["SAVED. START THE LAUNCHER AGAIN YOURSELF","已保存，请重新打开启动器"],["SAVED, BUT THE RESTART FAILED","已保存，重启失败"],["RESET. PLAY DEFAULTS AT THE NEXT START","已重置，下次使用启动默认值"]]:
+              s=s.replace('"'+a+'"','"'+b+'"')
+          s=s.replace('const CELL: (u32, u32) = (6, 9);','const CELL: (u32, u32) = (16, 18);').replace('const COLUMNS: u32 = 60;', 'const COLUMNS: u32 = 40;').replace(' {:<27}', ' {:<15}').replace('(height / 540)', '(height / 850)')
+          a=s.index('    if x % CELL.0')
+          b=s.index('\n}',a)
+          s=s[:a]+'''    let Some(c) = lines.get((y / CELL.1) as usize).and_then(|line| line.chars().nth((x / CELL.0) as usize)) else { return false };
+              let (dx, dy) = (x % CELL.0, y % CELL.1);
+              if c.is_ascii() {
+                  return dx < 10 && dy < 14 && (glyph((c as u8).to_ascii_uppercase())[(dy / 2) as usize] >> (4 - dx / 2)) & 1 != 0;
+              }
+              static FONT: OnceLock<Vec<u8>> = OnceLock::new();
+              let font = FONT.get_or_init(|| std::env::current_exe().ok().and_then(|p| std::fs::read(p.with_file_name("menu-zh.font")).ok()).unwrap_or_default());
+              let at = c as usize * 32 + dy as usize * 2;
+              dy < 16 && font.get(at..at+2).is_some_and(|r| u16::from_le_bytes([r[0], r[1]]) & (1 << dx) != 0)'''+s[b:]
+          s=s.replace('GITHUB.COM/TRUSTNO1-CODER/VICTORY-NVIDIA','VICTORY-NVIDIA')
+          p.write_text(s,encoding='utf8')
+          p=Path('apps/victory/src/play.rs')
+          s=p.read_text(encoding='utf8').replace('let menu_file = home.join("victory-settings.txt");','let menu_file = std::env::var_os("VICTORY_MENU_FILE").map(PathBuf::from).unwrap_or_else(|| home.join("victory-settings.txt"));')
+          p.write_text(s,encoding='utf8')
+          
+      - run: cargo build --release --locked -p victory
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victory-chinese
+          path: target/release/victory.exe
