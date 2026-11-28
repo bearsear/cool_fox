@@ -1,0 +1,26 @@
+name: Build NVIDIA Megafork
+on:
+  push:
+    paths: [.github/workflows/build-megafork.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: rorodev6/victory-nvidia-megafork
+          ref: 79f36b3bb93c981fe9e90db4cb6ff011cb3e3faa
+      - run: cargo xtask agility
+      - run: cargo build --locked --profile diag -p victory --features diagnostics
+      - uses: actions/upload-artifact@v4
+        with:
+          name: megafork-windows
+          path: |
+            target/diag/victory.exe
+            target/diag/D3D12/*.dll
+            scripts/play-nvidia.ps1
+            scripts/rt_off_hashes.txt
+            LICENSE
